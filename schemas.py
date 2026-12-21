@@ -98,3 +98,31 @@ class RegistrationRead(RegistrationCreate):
     model_config = ConfigDict(from_attributes=True)
     id: int = Field(examples=[1])
     event_id: int = Field(examples=[1])
+
+
+class Page(Input):
+    """Offset-based paging shared by both collections."""
+
+    skip: int = Field(default=0, ge=0, le=2_147_483_647, description="Records to skip")
+    limit: int = Field(default=10, ge=1, le=100, description="Maximum page size")
+
+
+class EventQuery(Page):
+    """Optional filters are applied together before pagination."""
+
+    title: str | None = Field(
+        None,
+        min_length=1,
+        max_length=150,
+        description="Literal, case-insensitive substring",
+        examples=["Python"],
+    )
+    date: CalendarDate | None = Field(
+        None, description="Exact local date, YYYY-MM-DD", examples=["2027-03-18"]
+    )
+
+    @field_validator("date", mode="before")
+    @classmethod
+    def validate_day(cls, value: object) -> object:
+        """Accept the same exact date format as event writes."""
+        return None if value is None else EventFields.calendar_date_only(value)
