@@ -16,6 +16,8 @@ from db import Database
 
 async def login(db: AsyncSession, username: str, password: str) -> schemas.Token:
     """Validate an organizer without blocking the event loop on Argon2."""
+    if "\x00" in username or len(username) > 64:
+        raise security.unauthorized()
     organizer = await db.scalar(
         select(models.Organizer).where(models.Organizer.username == username.strip())
     )
@@ -46,10 +48,18 @@ async def get_event(
     return event
 
 
-async def list_events(db: AsyncSession) -> list[models.Event]:
+async def list_events(
+    db: AsyncSession, filters: schemas.EventQuery
+) -> list[models.Event]:
     """List events in chronological order, resolving ties by ID."""
     statement = select(models.Event).order_by(models.Event.date, models.Event.id)
-    return list(await db.scalars(statement))
+    if filters.title is not None:
+        statement = statement.where(
+            models.Event.title.icontains(filters.title, autoescape=True)
+        )
+    if filters.date is not None:
+        statement = statement.where(models.Event.date == filters.date)
+    return list(await db.scalars(statement.offset(filters.skip).limit(filters.limit)))
 
 
 async def create_event(db: AsyncSession, data: schemas.EventCreate) -> models.Event:
@@ -124,7 +134,7 @@ async def register(
 
 
 async def list_registrations(
-    db: AsyncSession, event_id: int
+    db: AsyncSession, event_id: int, page: schemas.Page
 ) -> list[models.Registration]:
     """Distinguish a missing event from one with an empty roster."""
     await get_event(db, event_id)
@@ -132,6 +142,8 @@ async def list_registrations(
         select(models.Registration)
         .where(models.Registration.event_id == event_id)
         .order_by(models.Registration.id)
+        .offset(page.skip)
+        .limit(page.limit)
     )
     return list(await db.scalars(query))
 

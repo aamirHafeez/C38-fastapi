@@ -3,10 +3,11 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Path
+from fastapi import Depends, FastAPI, Path, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_offline import FastAPIOffline
 
+import models
 import schemas
 import services
 from db import Database, create_tables, engine
@@ -66,26 +67,35 @@ event_missing = {404: {"model": schemas.Error, "description": "Event not found"}
     tags=["Events"],
     dependencies=protected,
     responses=auth_error,
+    response_model=schemas.EventRead,
     summary="Create an event",
 )
-async def create_event(data: schemas.EventCreate, db: Database) -> schemas.EventRead:
+async def create_event(data: schemas.EventCreate, db: Database) -> models.Event:
     """Schedule an event with a title, description, date, location and seat limit."""
     return await services.create_event(db, data)
 
 
-@app.get("/events", tags=["Events"], summary="Browse events")
-async def list_events(db: Database) -> list[schemas.EventRead]:
-    """Browse events by date. No sign-in is required."""
-    return await services.list_events(db)
+@app.get(
+    "/events",
+    tags=["Events"],
+    response_model=list[schemas.EventRead],
+    summary="Browse events",
+)
+async def list_events(
+    db: Database, filters: Annotated[schemas.EventQuery, Query()]
+) -> list[models.Event]:
+    """Filter by partial title or exact date, then page through events in date and ID order."""
+    return await services.list_events(db, filters)
 
 
 @app.get(
     "/events/{event_id}",
     tags=["Events"],
     responses=event_missing,
+    response_model=schemas.EventRead,
     summary="View an event",
 )
-async def get_event(event_id: EventId, db: Database) -> schemas.EventRead:
+async def get_event(event_id: EventId, db: Database) -> models.Event:
     """Get the details of one public event using its ID."""
     return await services.get_event(db, event_id)
 
@@ -99,11 +109,12 @@ async def get_event(event_id: EventId, db: Database) -> schemas.EventRead:
     | {
         409: {"model": schemas.Error, "description": "Capacity below existing bookings"}
     },
+    response_model=schemas.EventRead,
     summary="Update an event",
 )
 async def update_event(
     event_id: EventId, data: schemas.EventUpdate, db: Database
-) -> schemas.EventRead:
+) -> models.Event:
     """Replace all editable fields without changing the event ID."""
     return await services.update_event(db, event_id, data)
 
@@ -132,11 +143,12 @@ async def delete_event(event_id: EventId, db: Database) -> None:
             "description": "Duplicate email or event at capacity",
         }
     },
+    response_model=schemas.RegistrationRead,
     summary="Register an employee",
 )
 async def register(
     event_id: EventId, data: schemas.RegistrationCreate, db: Database
-) -> schemas.RegistrationRead:
+) -> models.Registration:
     """Reserve one seat with a name and work email. Email matching ignores case."""
     return await services.register(db, event_id, data)
 
@@ -146,13 +158,14 @@ async def register(
     tags=["Registrations"],
     dependencies=protected,
     responses=auth_error | event_missing,
+    response_model=list[schemas.RegistrationRead],
     summary="View registrations",
 )
 async def list_registrations(
-    event_id: EventId, db: Database
-) -> list[schemas.RegistrationRead]:
+    event_id: EventId, db: Database, page: Annotated[schemas.Page, Query()]
+) -> list[models.Registration]:
     """Organizers can view the roster in registration order."""
-    return await services.list_registrations(db, event_id)
+    return await services.list_registrations(db, event_id, page)
 
 
 @app.delete(
