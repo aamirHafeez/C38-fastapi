@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Acme Events</title>
+    <link rel="icon" href="/static/art/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="/"
+          ><img src="/static/art/mark.svg" width="36" height="36" alt="" />Acme Events</a
+        >
+        <a class="docs" href="/docs" target="_blank" rel="noopener"
+          >API docs <i data-icon="external"></i
+        ></a>
+        <button id="login"><i data-icon="user"></i>Organizer login</button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Event board</h1>
+          <p>Discover workshops, launches and team activities at Acme.</p>
+        </div>
+        <button id="create" class="primary" hidden><i data-icon="plus"></i>New event</button>
+      </div>
+      <div class="toolbar">
+        <label class="control search"
+          ><i data-icon="search"></i
+          ><input
+            type="search"
+            id="search"
+            placeholder="Search events"
+            aria-label="Search events by title"
+            maxlength="150"
+        /></label>
+        <label class="control day"
+          ><i data-icon="calendar"></i><span id="date-label">All dates</span>
+          <input id="date" aria-label="Filter by date" type="date"
+        /></label>
+        <button hidden id="reset">Clear</button>
+        <div class="switch" aria-label="Layout">
+          <button aria-pressed="true" id="grid" aria-label="Grid view">
+            <i data-icon="grid"></i>
+          </button>
+          <button aria-pressed="false" id="list" aria-label="List view">
+            <i data-icon="list"></i>
+          </button>
+        </div>
+      </div>
+      <section id="events" aria-label="Events" aria-live="polite"></section>
+      <div id="pages" hidden>
+        <button id="prev">Previous</button><span></span><button id="next">Next</button>
+      </div>
+    </main>
+    <dialog aria-labelledby="heading">
+      <div class="dialog-head">
+        <h2 id="heading"></h2>
+        <button aria-label="Close" id="close"><i data-icon="close"></i></button>
+      </div>
+      <div id="content"></div>
+      <p id="error" role="alert"></p>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
