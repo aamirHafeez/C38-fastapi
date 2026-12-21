@@ -55,6 +55,19 @@ ACCESS_TOKEN_MINUTES=30
 
 Use a URL-encoded password if it contains reserved characters such as `@`, `/` or `#`. The server checks for a key of at least 32 characters. Keep `.env` private and out of Git. Environment variables take precedence over the file.
 
+#### Using Neon from Windows
+
+For a hosted setup, use two databases on the same Neon branch, for example `neondb` and `acme_events_test`. In **Connect**, turn off connection pooling and copy each direct URL. Keep your own credentials and hostname. Use the `postgresql+asyncpg://` prefix and replace the default query string with `?ssl=verify-full` for this driver.
+
+If asyncpg reports a missing `root.crt`, run the following in each activated PowerShell terminal before running the app or tests. This points the driver to the CA certificates installed with the project and keeps hostname verification enabled.
+
+```powershell
+$env:PGSSLROOTCERT = (python -m certifi).Trim()
+Test-Path $env:PGSSLROOTCERT
+```
+
+Check that the result is `True`. Use the Neon SQL Editor on the application database to run the contents of `attendance.sql` if you do not have psql installed.
+
 ### 4. Create an organizer and start the server
 
 ```sh
@@ -128,7 +141,9 @@ Use the same activated environment and `.env` in a second terminal. The server d
 python -m pytest -v
 ```
 
-Tests run against a separate PostgreSQL database. Its name must end in `_test` and differ from the application database. Each API test uses a unique temporary schema that is dropped during cleanup. HTTPX calls the FastAPI app in process with an override for the database session dependency. The suite checks every endpoint, authentication, validation, filtering, pagination, duplicate prevention, competing bookings, cancellation and cascade deletion.
+Tests run against a separate PostgreSQL database. Its name must end in `_test` and differ from the application database. Each API test creates a unique schema. SQLAlchemy includes that schema in table names during setup and requests, even when a proxy ignores the session's `search_path`. Cleanup drops only that test's schema. You can rerun the suite without clearing existing tables.
+
+HTTPX calls the FastAPI app in process with an override for the database session dependency. The suite checks every endpoint, authentication, validation, filtering, pagination, duplicate prevention, competing bookings, cancellation and cascade deletion.
 
 To inspect bookings yourself, connect with `psql -h 127.0.0.1 -U acme -d acme` and run the read-only query in [attendance.sql](attendance.sql). From psql in the project directory, type `\i attendance.sql`.
 
