@@ -2,8 +2,16 @@
 
 from datetime import date as CalendarDate
 
-from sqlalchemy import CheckConstraint, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    select,
+)
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from db import Base
 
@@ -18,6 +26,20 @@ class Organizer(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
 
 
+class Registration(Base):
+    """One normalized employee email may reserve one seat per event."""
+
+    __tablename__ = "registrations"
+    __table_args__ = (
+        UniqueConstraint("event_id", "employee_email", name="one_seat_per_employee"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    employee_name: Mapped[str] = mapped_column(String(120))
+    employee_email: Mapped[str] = mapped_column(String(254))
+
+
 class Event(Base):
     """An event is scheduled by local calendar date, with a positive seat limit."""
 
@@ -30,3 +52,11 @@ class Event(Base):
     date: Mapped[CalendarDate] = mapped_column(index=True)
     location: Mapped[str] = mapped_column(String(200))
     max_capacity: Mapped[int]
+
+    # Count seats in the event query, without loading personal details or a lazy relation.
+    registered_count: Mapped[int] = column_property(
+        select(func.count(Registration.id))
+        .where(Registration.event_id == id)
+        .correlate_except(Registration)
+        .scalar_subquery()
+    )
