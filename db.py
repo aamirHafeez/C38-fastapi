@@ -33,7 +33,9 @@ class Base(DeclarativeBase):
 
 
 settings = Settings()
-engine = create_async_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+engine = create_async_engine(
+    settings.database_url.get_secret_value(), pool_pre_ping=True
+)
 SessionFactory = async_sessionmaker(engine, expire_on_commit=False)
 
 
