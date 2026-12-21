@@ -3,7 +3,7 @@
 from datetime import date as CalendarDate
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Token(BaseModel):
@@ -75,3 +75,26 @@ class EventRead(EventFields):
 
     model_config = ConfigDict(from_attributes=True)
     id: int = Field(examples=[1])
+
+    registered_count: int = Field(ge=0, examples=[0])
+
+
+class RegistrationCreate(Input):
+    """Identify an employee by a case-insensitive work email."""
+
+    employee_name: str = Field(min_length=1, max_length=120, examples=["Sam Lee"])
+    employee_email: EmailStr = Field(max_length=254, examples=["sam@example.com"])
+
+    @field_validator("employee_email")
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        """Treat differently cased versions of the same address as one employee."""
+        return email.lower()
+
+
+class RegistrationRead(RegistrationCreate):
+    """The reservation ID is needed for cancellation."""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: int = Field(examples=[1])
+    event_id: int = Field(examples=[1])
