@@ -41,8 +41,10 @@ async def client(password_hash):
         pytest.fail("Use a separate PostgreSQL TEST_DATABASE_URL ending in _test.")
 
     schema = "test_" + uuid4().hex
+    # Qualify every table in both DDL and ORM queries. A connection proxy can
+    # ignore the startup search_path and otherwise send writes to public.
     engine = create_async_engine(
-        url, connect_args={"server_settings": {"search_path": schema}}
+        url, execution_options={"schema_translate_map": {None: schema}}
     )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
@@ -54,7 +56,8 @@ async def client(password_hash):
     try:
         async with engine.begin() as connection:
             await connection.execute(CreateSchema(schema))
-            await connection.run_sync(Base.metadata.create_all)
+            # The schema was just created and cannot contain existing tables.
+            await connection.run_sync(Base.metadata.create_all, checkfirst=False)
         async with sessions.begin() as db:
             db.add(Organizer(username="tester", password_hash=password_hash))
 
