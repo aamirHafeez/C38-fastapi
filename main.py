@@ -1,10 +1,13 @@
 """HTTP routes, OpenAPI metadata and application lifecycle."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path as FilePath
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Path, Query
+from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
 from fastapi_offline import FastAPIOffline
 
 import models
@@ -185,3 +188,13 @@ async def cancel_registration(
 ) -> None:
     """An organizer can release a seat using the registration ID from the roster."""
     await services.cancel_registration(db, registration_id)
+
+
+assets = FilePath(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=assets), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def event_board() -> FileResponse:
+    """Serve the employee and organizer interface from the API origin."""
+    return FileResponse(assets / "index.html")
