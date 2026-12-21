@@ -11,7 +11,7 @@ from sqlalchemy import (
     func,
     select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, column_property
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from db import Base
 

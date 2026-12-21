@@ -94,7 +94,11 @@ async def get_event(event_id: EventId, db: Database) -> schemas.EventRead:
     "/events/{event_id}",
     tags=["Events"],
     dependencies=protected,
-    responses=auth_error | event_missing,
+    responses=auth_error
+    | event_missing
+    | {
+        409: {"model": schemas.Error, "description": "Capacity below existing bookings"}
+    },
     summary="Update an event",
 )
 async def update_event(
@@ -115,3 +119,56 @@ async def update_event(
 async def delete_event(event_id: EventId, db: Database) -> None:
     """Delete the event and all its registrations. A successful response has no body."""
     await services.delete_event(db, event_id)
+
+
+@app.post(
+    "/events/{event_id}/registrations",
+    tags=["Registrations"],
+    status_code=201,
+    responses=event_missing
+    | {
+        409: {
+            "model": schemas.Error,
+            "description": "Duplicate email or event at capacity",
+        }
+    },
+    summary="Register an employee",
+)
+async def register(
+    event_id: EventId, data: schemas.RegistrationCreate, db: Database
+) -> schemas.RegistrationRead:
+    """Reserve one seat with a name and work email. Email matching ignores case."""
+    return await services.register(db, event_id, data)
+
+
+@app.get(
+    "/events/{event_id}/registrations",
+    tags=["Registrations"],
+    dependencies=protected,
+    responses=auth_error | event_missing,
+    summary="View registrations",
+)
+async def list_registrations(
+    event_id: EventId, db: Database
+) -> list[schemas.RegistrationRead]:
+    """Organizers can view the roster in registration order."""
+    return await services.list_registrations(db, event_id)
+
+
+@app.delete(
+    "/registrations/{registration_id}",
+    tags=["Registrations"],
+    dependencies=protected,
+    status_code=204,
+    responses=auth_error
+    | {404: {"model": schemas.Error, "description": "Registration not found"}},
+    summary="Cancel a registration",
+)
+async def cancel_registration(
+    registration_id: Annotated[
+        int, Path(ge=1, le=2_147_483_647, description="Registration ID", examples=[1])
+    ],
+    db: Database,
+) -> None:
+    """An organizer can release a seat using the registration ID from the roster."""
+    await services.cancel_registration(db, registration_id)
