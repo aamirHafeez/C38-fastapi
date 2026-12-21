@@ -1,6 +1,6 @@
 """Database tables and the constraints that apply to every writer."""
 
-from datetime import date
+from datetime import date as CalendarDate
 
 from sqlalchemy import CheckConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -27,6 +27,6 @@ class Event(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(150))
     description: Mapped[str] = mapped_column(Text)
-    date: Mapped[date] = mapped_column(index=True)
+    date: Mapped[CalendarDate] = mapped_column(index=True)
     location: Mapped[str] = mapped_column(String(200))
     max_capacity: Mapped[int]

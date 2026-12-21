@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Path
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_offline import FastAPIOffline
 
@@ -52,3 +52,66 @@ async def sign_in(
 ) -> schemas.Token:
     """Exchange the username and password from create_user.py for a Bearer token."""
     return await services.login(db, form.username, form.password)
+
+
+EventId = Annotated[
+    int, Path(ge=1, le=2_147_483_647, description="Event ID", examples=[1])
+]
+event_missing = {404: {"model": schemas.Error, "description": "Event not found"}}
+
+
+@app.post(
+    "/events",
+    status_code=201,
+    tags=["Events"],
+    dependencies=protected,
+    responses=auth_error,
+    summary="Create an event",
+)
+async def create_event(data: schemas.EventCreate, db: Database) -> schemas.EventRead:
+    """Schedule an event with a title, description, date, location and seat limit."""
+    return await services.create_event(db, data)
+
+
+@app.get("/events", tags=["Events"], summary="Browse events")
+async def list_events(db: Database) -> list[schemas.EventRead]:
+    """Browse events by date. No sign-in is required."""
+    return await services.list_events(db)
+
+
+@app.get(
+    "/events/{event_id}",
+    tags=["Events"],
+    responses=event_missing,
+    summary="View an event",
+)
+async def get_event(event_id: EventId, db: Database) -> schemas.EventRead:
+    """Get the details of one public event using its ID."""
+    return await services.get_event(db, event_id)
+
+
+@app.put(
+    "/events/{event_id}",
+    tags=["Events"],
+    dependencies=protected,
+    responses=auth_error | event_missing,
+    summary="Update an event",
+)
+async def update_event(
+    event_id: EventId, data: schemas.EventUpdate, db: Database
+) -> schemas.EventRead:
+    """Replace all editable fields without changing the event ID."""
+    return await services.update_event(db, event_id, data)
+
+
+@app.delete(
+    "/events/{event_id}",
+    tags=["Events"],
+    status_code=204,
+    dependencies=protected,
+    responses=auth_error | event_missing,
+    summary="Delete an event",
+)
+async def delete_event(event_id: EventId, db: Database) -> None:
+    """Delete the event and all its registrations. A successful response has no body."""
+    await services.delete_event(db, event_id)
